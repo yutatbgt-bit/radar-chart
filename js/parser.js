@@ -43,17 +43,22 @@
 
   /**
    * 指標（比較日比・ロス率）のパースと正規化
-   * Excelでパーセント書式セルが値のみ(raw: true)で読み込まれた場合（例: 0.992）、
-   * 0 < val <= 2.5 の小数を比率として 99.20% に正規化する。
-   * 文字列 "99.2%" や数値 99.2 の場合はそのまま 99.20 とする。
-   * @param {*} val 
+   * - 文字列に "%" / "％" が含まれる場合はそのままパーセント値とする。
+   * - 比較日比 (!isLossRatio): 0 < val <= 2.5 の小数を比率として 100倍（例: 0.992 -> 99.20%）に正規化。
+   * - ロス率 (isLossRatio): 数値で 2.4 のようにそのままパーセント値が入っている場合は 2.4% として扱い、
+   *   0 < val < 0.15 の極小小数（書式情報欠落のパーセント小数、例: 0.024 -> 2.40%）のみ 100倍する。
+   * @param {*} val
+   * @param {boolean} [isLossRatio=false]
    * @returns {number}
    */
-  function parseMetricRatio(val) {
+  function parseMetricRatio(val, isLossRatio = false) {
     if (val === null || val === undefined || val === '') return 0;
+    const scaleThreshold = isLossRatio ? 0.15 : 2.5;
+    const isRatioDecimal = (n) => (isLossRatio ? (n > 0 && n < scaleThreshold) : (n > 0 && n <= scaleThreshold));
+
     if (typeof val === 'number') {
       if (!Number.isFinite(val)) return 0;
-      if (val > 0 && val <= 2.5) {
+      if (isRatioDecimal(val)) {
         return Math.round(val * 10000) / 100;
       }
       return Math.round(val * 100) / 100;
@@ -67,7 +72,7 @@
     if (hasPercent) {
       return Math.round(num * 100) / 100;
     }
-    if (num > 0 && num <= 2.5) {
+    if (isRatioDecimal(num)) {
       return Math.round(num * 10000) / 100;
     }
     return Math.round(num * 100) / 100;
@@ -297,7 +302,8 @@
       metrics.forEach((m) => {
         const colIdx = m.colIndex;
         const rawCell = (colIdx !== undefined && colIdx < row.length) ? row[colIdx] : '';
-        const parsedVal = parseMetricRatio(rawCell);
+        const isLoss = (m.id === 'lossRatio' || m.key === 'ロス率');
+        const parsedVal = parseMetricRatio(rawCell, isLoss);
         storeRecord.metrics[m.key] = parsedVal;
         storeRecord.metrics[m.id] = parsedVal;
       });
@@ -429,8 +435,10 @@
         metrics.forEach((m) => {
           const colIdx = m.colIndex;
           const rawCell = (colIdx !== undefined && colIdx < row.length) ? row[colIdx] : '';
-          matchedRecord.metrics[m.key] = parseMetricRatio(rawCell);
-          matchedRecord.metrics[m.id] = parseMetricRatio(rawCell);
+          const isLoss = (m.id === 'lossRatio' || m.key === 'ロス率');
+          const parsedVal = parseMetricRatio(rawCell, isLoss);
+          matchedRecord.metrics[m.key] = parsedVal;
+          matchedRecord.metrics[m.id] = parsedVal;
         });
       }
     }
