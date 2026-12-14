@@ -11,19 +11,23 @@
   const MAX_FILE_SIZE_CHARS = 3 * 1024 * 1024; // 最大3MB相当
   const MAX_ROWS = 3000;
   const MAX_COLS = 50;
+  const MAX_CELL_CHARS = 1000;
 
   /**
-   * 安全な文字列サニタイズ
+   * 安全な文字列サニタイズ（ASCII制御文字およびBidi制御文字を除去し長さを制限）
    * @param {*} val 
    * @returns {string}
    */
   function sanitizeCell(val) {
     if (val === null || val === undefined) return '';
     if (typeof val === 'number' || typeof val === 'boolean') {
-      return String(val).trim();
+      return String(val).trim().slice(0, MAX_CELL_CHARS);
     }
     if (typeof val !== 'string') return '';
-    return val.replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g, '').trim();
+    return val
+      .replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F\u007F\u202A-\u202E\u2066-\u2069]/g, '')
+      .trim()
+      .slice(0, MAX_CELL_CHARS);
   }
 
   /**
@@ -129,6 +133,7 @@
       cellFormula: false,
       cellHTML: false,
       cellText: false,
+      cellStyles: false,
       raw: true
     });
 
@@ -294,7 +299,7 @@
         rawName: rawStoreName,
         dailySales: parsedDailySales,
         rawDailySales: rawDailySales,
-        metrics: {},
+        metrics: Object.create(null),
         rawRow: row
       };
 
@@ -362,7 +367,7 @@
           });
         } else {
           // CSVにデータが存在しない場合の安全なダミーレコード（全指標0）
-          const fallbackMetrics = {};
+          const fallbackMetrics = Object.create(null);
           metrics.forEach(m => {
             fallbackMetrics[m.key] = 0;
             fallbackMetrics[m.id] = 0;
@@ -429,7 +434,7 @@
           code: sanitizeCell(row[0] || '').replace(/^'/, ''),
           rawName: sanitizeCell(row[1] || '全店計(強制抽出)'),
           dailySales: parsePercentageOrNumber(rawDailySales),
-          metrics: {},
+          metrics: Object.create(null),
           rawRow: row
         };
         metrics.forEach((m) => {
@@ -443,7 +448,7 @@
       }
     }
 
-    let resultMetrics = {};
+    let resultMetrics = Object.create(null);
     if (matchedRecord) {
       resultMetrics = matchedRecord.metrics;
     } else {
@@ -492,7 +497,7 @@
     const stores = (category && Array.isArray(category.stores)) ? category.stores : [];
     const validStores = stores.filter(s => s && s.metrics && !s.isCleared && !s.isMissing);
 
-    const resultMetrics = {};
+    const resultMetrics = Object.create(null);
     metrics.forEach((m) => {
       // 淀屋橋店のような特定の店舗名ではなく、全項目において値が0またはnullのものを平均算出から除外する
       const avg = averageOfFiniteNumbers(validStores.map(s =>
@@ -594,7 +599,7 @@
       if (str === null || str === undefined) return '';
       return String(str)
         .slice(0, 300)
-        .replace(/[\u0000-\u001F\u007F]/g, '')
+        .replace(/[\u0000-\u001F\u007F\u202A-\u202E\u2066-\u2069]/g, '')
         .replace(/[０-９]/g, (ch) => String.fromCharCode(ch.charCodeAt(0) - 0xFEE0))
         .trim();
     }

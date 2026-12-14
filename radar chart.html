@@ -5,7 +5,8 @@
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
   <meta http-equiv="Content-Security-Policy"
-    content="default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data:;">
+    content="default-src 'none'; style-src 'self' 'unsafe-inline'; script-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none';">
+  <meta name="referrer" content="no-referrer">
   <title>radar chart</title>
   <meta name="description" content="全24店舗の売上実績KPI（売上高、客数、打数、客単価、一品単価の比較日比）をレーダーチャートとテーブルの1セットで表示する4列カンバンビュー">
   <link rel="stylesheet" href="css/style.css">
@@ -17,6 +18,27 @@
   <header class="app-header">
     <div class="header-title-group">
       <h1 id="app-title">radar chart</h1>
+      <div class="store-profile-bar" role="region" aria-label="分析対象切り替え">
+        <label for="select-analysis-profile" class="store-profile-label">
+          <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
+            stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="10"></circle>
+            <circle cx="12" cy="12" r="6"></circle>
+            <circle cx="12" cy="12" r="2"></circle>
+          </svg>
+          <span>分析対象</span>
+        </label>
+        <select id="select-analysis-profile" class="store-profile-select" aria-label="分析対象選択">
+          <option value="全店">全店</option>
+          <option value="既存店">既存店</option>
+        </select>
+        <button type="button" id="btn-add-profile" class="btn-profile-action" title="新規分析対象を追加"
+          aria-label="新規分析対象を追加">＋</button>
+        <button type="button" id="btn-rename-profile" class="btn-profile-action" title="現在の分析対象名を変更"
+          aria-label="現在の分析対象名を変更">✎</button>
+        <button type="button" id="btn-delete-profile" class="btn-profile-action btn-profile-delete"
+          title="現在の分析対象を削除" aria-label="現在の分析対象を削除">✕</button>
+      </div>
     </div>
 
     <div class="header-controls">
@@ -62,8 +84,8 @@
         </div>
       </div>
       <!-- クリアボタン（アイコン表示のみ） -->
-      <button type="button" id="btn-clear-data" class="btn-clear" title="全店舗の数値をクリアします（店舗数・項目は維持されます）"
-        aria-label="全店舗の数値をクリア">
+      <button type="button" id="btn-clear-data" class="btn-clear" title="分析対象の数値をクリアします（分析対象・店舗構成・評価項目は維持されます）"
+        aria-label="分析対象の数値をクリア">
         <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"
           stroke-linecap="round" stroke-linejoin="round">
           <polyline points="3 6 5 6 21 6"></polyline>
@@ -158,6 +180,82 @@
       </div>
     </div>
   </div>
+
+  <!-- 分析対象 追加・名称変更ダイアログ -->
+  <dialog id="profile-dialog" class="profile-dialog" aria-labelledby="profile-dialog-title">
+    <div class="profile-dialog-content">
+      <div class="profile-dialog-header">
+        <h3 id="profile-dialog-title" class="profile-dialog-title">新規分析対象を追加</h3>
+        <button type="button" id="btn-close-profile-dialog" class="dialog-close-btn" aria-label="閉じる">×</button>
+      </div>
+      <div class="profile-dialog-body">
+        <label for="input-profile-name" class="profile-input-label">分析対象名（最大30文字）</label>
+        <input type="text" id="input-profile-name" class="profile-input" maxlength="30" placeholder="例: 新店、改装店、予算比"
+          autocomplete="off">
+        <p id="profile-error-message" class="profile-error-message hidden" role="alert"></p>
+      </div>
+      <div class="profile-dialog-footer">
+        <button type="button" id="btn-cancel-profile-dialog" class="btn btn-secondary btn-sm">キャンセル</button>
+        <button type="button" id="btn-save-profile-dialog" class="btn btn-accent btn-sm">保存</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- 分析対象 削除確認ダイアログ -->
+  <dialog id="delete-confirm-dialog" class="profile-dialog" aria-labelledby="delete-dialog-title">
+    <div class="profile-dialog-content">
+      <div class="profile-dialog-header">
+        <h3 id="delete-dialog-title" class="profile-dialog-title">分析対象の削除</h3>
+        <button type="button" id="btn-close-delete-dialog" class="dialog-close-btn" aria-label="閉じる">×</button>
+      </div>
+      <div class="profile-dialog-body">
+        <p class="delete-dialog-message">分析対象「<strong id="delete-target-profile-name"></strong>」を削除しますか？</p>
+        <p class="delete-dialog-subtext">※この分析対象に紐づく保存データも完全に消去されます。この操作は取り消せません。</p>
+      </div>
+      <div class="profile-dialog-footer">
+        <button type="button" id="btn-cancel-delete-dialog" class="btn btn-secondary btn-sm">キャンセル</button>
+        <button type="button" id="btn-confirm-delete-dialog"
+          class="btn btn-accent btn-delete-confirm btn-sm">削除する</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- データクリア確認ダイアログ -->
+  <dialog id="reset-confirm-dialog" class="profile-dialog reset-select-dialog" aria-labelledby="reset-dialog-title">
+    <div class="profile-dialog-content">
+      <div class="profile-dialog-header">
+        <h3 id="reset-dialog-title" class="profile-dialog-title">数値データのクリア</h3>
+        <button type="button" id="btn-close-reset-dialog" class="dialog-close-btn" aria-label="閉じる">×</button>
+      </div>
+      <div class="profile-dialog-body">
+        <p class="delete-dialog-message">クリアするデータの対象を選択してください。</p>
+        <div class="reset-options-group" role="radiogroup" aria-labelledby="reset-dialog-title">
+          <label class="reset-option-card option-current is-selected" for="radio-reset-current">
+            <input type="radio" id="radio-reset-current" name="reset-target-option" value="current"
+              class="reset-option-radio" checked>
+            <span class="reset-option-text">
+              <span id="reset-current-option-title" class="reset-option-title">現在の分析対象の数値をクリア</span>
+              <span class="reset-option-desc">現在選択中の分析対象のデータのみを消去します（他の分析対象のデータは保持）</span>
+            </span>
+          </label>
+          <label class="reset-option-card option-all" for="radio-reset-all">
+            <input type="radio" id="radio-reset-all" name="reset-target-option" value="all" class="reset-option-radio">
+            <span class="reset-option-text">
+              <span class="reset-option-title">全分析対象の数値を一括クリア</span>
+              <span class="reset-option-desc">登録されているすべての分析対象の保存データを一括消去し、初期状態に戻します</span>
+            </span>
+          </label>
+        </div>
+        <p class="delete-dialog-subtext">
+          ※登録済みの分析対象一覧および店舗・評価項目構成はそのまま保持されます。<br>※この操作は取り消せません。</p>
+      </div>
+      <div class="profile-dialog-footer">
+        <button type="button" id="btn-cancel-reset-dialog" class="btn btn-secondary btn-sm">キャンセル</button>
+        <button type="button" id="btn-confirm-reset-dialog"
+          class="btn btn-accent btn-delete-confirm btn-sm">現在の分析対象をクリア</button>
+      </div>
+    </div>
+  </dialog>
 
   <!-- トースト通知コンテナ -->
   <div id="toast-container" class="toast-container" aria-live="polite"></div>
